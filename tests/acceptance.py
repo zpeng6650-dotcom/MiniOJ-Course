@@ -90,6 +90,7 @@ def performance(client, base):
     headers = {"Cookie": cookie}
     samples = []
     for concurrency in (1, 10, 30):
+        sample_seconds = 5
         start = Barrier(concurrency + 1)
 
         def requests():
@@ -98,7 +99,7 @@ def performance(client, base):
             errors = 0
             start.wait()
             try:
-                for _ in range(20):
+                while perf_counter() < deadline:
                     sent = perf_counter()
                     try:
                         connection.request("GET", path, headers=headers)
@@ -117,13 +118,14 @@ def performance(client, base):
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
             futures = [pool.submit(requests) for _ in range(concurrency)]
             before = perf_counter()
+            deadline = before + sample_seconds
             start.wait()
             measurements = [future.result() for future in futures]
             elapsed = perf_counter() - before
         values = sorted(item for latencies, _ in measurements for item in latencies)
         errors = sum(error for _, error in measurements)
         samples.append({
-            "concurrency": concurrency, "requests": len(values),
+            "concurrency": concurrency, "requests": len(values), "seconds": round(elapsed, 2),
             "average_ms": round(statistics.fmean(values), 2),
             "p95_ms": round(values[(95 * len(values) + 99) // 100 - 1], 2),
             "rps": round(len(values) / elapsed, 2),
