@@ -1,22 +1,28 @@
 package com.qiuxin.oj.course;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
-import java.util.Properties;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
-final class Database {
-    private final String url;
-    private final Properties properties = new Properties();
+import java.sql.Connection;
+import java.sql.SQLException;
+
+final class Database implements AutoCloseable {
+    private final HikariDataSource pool;
 
     Database(String url, String username, String password) {
-        this.url = url;
-        properties.setProperty("user", username);
-        properties.setProperty("password", password);
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(url);
+        config.setUsername(username);
+        config.setPassword(password);
+        config.setPoolName("minioj-jdbc");
+        config.setMinimumIdle(2);
+        config.setMaximumPoolSize(12);
+        config.setConnectionTimeout(2500);
+        pool = new HikariDataSource(config);
     }
 
     Connection open() throws SQLException {
-        return DriverManager.getConnection(url, properties);
+        return pool.getConnection();
     }
 
     <T> T transaction(Transaction<T> action) throws SQLException {
@@ -35,6 +41,11 @@ final class Database {
                 throw failure;
             }
         }
+    }
+
+    @Override
+    public void close() {
+        pool.close();
     }
 
     @FunctionalInterface

@@ -15,12 +15,13 @@ import java.sql.SQLException;
 @WebListener
 public final class Application implements ServletContextListener {
     private JudgeWorker worker;
+    private Database database;
 
     @Override
     public void contextInitialized(ServletContextEvent event) {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            Database database = new Database(setting("MINIOJ_DB_URL",
+            database = new Database(setting("MINIOJ_DB_URL",
                     "jdbc:mysql://127.0.0.1:3306/minioj_course"), setting("MINIOJ_DB_USER", "minioj_course"),
                     setting("MINIOJ_DB_PASSWORD", ""));
             Accounts accounts = new Accounts(database);
@@ -46,6 +47,9 @@ public final class Application implements ServletContextListener {
     public void contextDestroyed(ServletContextEvent event) {
         if (worker != null) {
             worker.close();
+        }
+        if (database != null) {
+            database.close();
         }
         DriverManager.drivers()
                 .filter(driver -> driver.getClass().getClassLoader() == getClass().getClassLoader())
